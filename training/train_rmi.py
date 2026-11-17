@@ -46,6 +46,8 @@ class RMI:
         self.num_leaf_models = num_leaf_models
         self.stage1 = LinearModel()
         self.leaf_models = [LinearModel() for _ in range(num_leaf_models)]
+        self.error_bounds = [None]*num_leaf_models
+        self.num_keys = 0
 
     def route(self, key, num_keys):
         # Using the first stage prediction to choose a leaf model
@@ -53,6 +55,18 @@ class RMI:
         model_index = int(predicted_position * self.num_leaf_models / num_keys)
 
         return max(0, min(model_index, self.num_leaf_models - 1))
+
+    def predicted_position(self, key, model_index):
+        # Predicting the int position of the key using the second stage mdoel
+        if self.num_keys == 0:
+            raise ValueError("RMI must be trained before this.")
+
+        if not 0 <= model_index < self.num_leaf_models:
+            raise ValueError("Invalid leaf model index.")
+
+        prediction = self.leaf_models[model_index].predict(key)
+        position = int(np.floor(prediction))
+        return max(0, min(position, self.num_keys - 1))
 
     def train(self, keys):
         # Trainingh the first stage and assigning the keys to the leaf models
@@ -63,6 +77,9 @@ class RMI:
 
         if(np.any(keys[1:] < keys[:-1])):
             raise ValueError("The keys must be sorted")
+
+        self.num_keys = len(keys)
+        self.error_bounds = [None]*self.num_leaf_models
 
         positions = np.arange(len(keys))
 
@@ -82,6 +99,47 @@ class RMI:
                     leaf_keys[i],
                     leaf_positions[i]
                 )
+
+        #Calculating the prediction error bounds
+        for i in range(self.num_leaf_models):
+            if not leaf_keys[i]:
+                continue
+
+            errors = []
+
+            for key, actual_position in zip(leaf_keys[i], leaf_positions[i]):
+                predicted_position = self.predicted_position(key, i)
+                error = int(actual_position - predicted_position)
+                errors.append(error)
+
+                #Finding the min and max predictions errors
+                min_error = min(errors)
+                max_error = max(errors)
+
+                #Storing the bounds
+                self.error_bounds[i] = (min_error, max_error)
+
+    def get_search_range(self, key):
+        # Returning an inclusive search interval for a key
+        if self.num_keys == 0:
+            raise ValueError("RMI has to be trained first")
+
+        # Determining which leaf model will handle the key
+        model_index = self.route(key, self.num_keys)
+        bounds = self.error_bounds[model_index]
+
+        if bounds is None:
+            return 0, self.num_keys - 1
+
+        #Predicting the approx position
+        predicted_position = self.predicted_position(key, model_index)
+
+        min_error, max_error = bounds
+        lower = max(0, predicted_position + min_error)
+        upper = min(self.num_keys - 1, predicted_position + max_error)
+
+        return lower, upper
+
 
 
 if __name__ == "__main__":
@@ -106,3 +164,25 @@ if __name__ == "__main__":
             f"Slope = {model.slope:.6f}, "
             f"Intercept = {model.intercept:.6f}"
         )
+
+    print("\nLeaf Model Error Bounds: ")
+
+    for i, bounds in enumerate(rmi.error_bounds):
+        print(f"Leaf {i}: {bounds}")
+
+    print("\nPredicted Search Ranges: ")
+
+    for key, actual_position in zip(keys, range(len(keys))):
+
+        lower, upper = rmi.get_search_range(key)
+
+        print(
+            f"Key {key:3d} | "
+            f"Actual Position: {actual_position} | "
+            f"Search Range: [{lower}, {upper}]"
+        )
+
+        # Verifying that the actual position is inside the interval
+        assert lower <= actual_position <= upper
+
+    print("\nAll search ranges verified successfully")
