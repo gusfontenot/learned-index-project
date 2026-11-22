@@ -49,6 +49,60 @@ class TestRMI(unittest.TestCase):
         with self.assertRaises(ValueError):
             rmi.train(keys)
 
+    def test_model_export(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from training.export_rmi import export_rmi
+
+        keys = np.array([10, 20, 33, 55, 77, 100])
+
+        rmi = RMI(num_leaf_models=3)
+        rmi.train(keys)
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "test_rmi.json"
+            export_rmi(rmi, path)
+
+            # Reading the JSOn file back into Python
+            with path.open("r", encoding= "utf-8") as file:
+                exported = json.load(file)
+
+            # Verifying the metadata
+            self.assertEqual(exported["format_version"], 1)
+            self.assertEqual(exported["num_keys"], len(keys))
+            self.assertEqual(exported["num_leaf_models"], 3)
+
+            # Verify the first stage model parameters
+            self.assertEqual(
+                exported["stage1"]["slope"],
+                rmi.stage1.slope
+            )
+
+            self.assertEqual(
+                exported["stage1"]["intercept"],
+                rmi.stage1.intercept
+            )
+
+            # Verifying each second stage model
+            for i, model in enumerate(rmi.leaf_models):
+                leaf = exported["leaf_models"][i]
+
+                self.assertEqual(leaf["model_index"], i)
+                self.assertEqual(leaf["slope"], model.slope)
+                self.assertEqual(leaf["intercept"], model.intercept)
+
+                bounds = rmi.error_bounds[i]
+
+                if bounds is None:
+                    self.assertTrue(leaf["is_empty"])
+                    self.assertIsNone(leaf["min_error"])
+                    self.assertIsNone(leaf["max_error"])
+                else:
+                    self.assertFalse(leaf["is_empty"])
+                    self.assertEqual(leaf["min_error"], bounds[0])
+                    self.assertEqual(leaf["max_error"], bounds[1])
+
 
 if __name__ == "__main__":
     unittest.main()
