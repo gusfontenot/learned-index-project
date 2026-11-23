@@ -103,6 +103,88 @@ class TestRMI(unittest.TestCase):
                     self.assertEqual(leaf["min_error"], bounds[0])
                     self.assertEqual(leaf["max_error"], bounds[1])
 
+    def test_round_trip_export(self):
+        import tempfile
+        from pathlib import Path
+        from training.export_rmi import export_rmi, load_rmi
+
+        keys = np.array([10, 20, 33, 55, 77, 100])
+
+        # Training the original RMI
+        original = RMI(num_leaf_models=3)
+        original.train(keys)
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "round_trip_rmi.json"
+
+            #Exporting and reloading the model
+            export_rmi(original, path)
+            restored = load_rmi(path)
+
+            # Comparing the metadata
+            self.assertEqual(original.num_keys, restored.num_keys)
+            self.assertEqual(original.num_leaf_models, restored.num_leaf_models)
+
+            # Compare the routing, predictions, and search ranges
+            for position, key in enumerate(keys):
+                original_leaf = original.route(key, original.num_keys)
+                restored_leaf = restored.route(key, restored.num_keys)
+
+                self.assertEqual(original_leaf, restored_leaf)
+
+                original_prediction = original.predicted_position(key, original_leaf)
+                restored_prediction = restored.predicted_position(key, restored_leaf)
+
+                self.assertEqual(original_prediction, restored_prediction)
+
+                original_range = original.get_search_range(key)
+                restored_range = restored.get_search_range(key)
+
+                self.assertEqual(original_range, restored_range)
+
+                # The actual position has to remain in the range
+                lower, upper = restored_range
+
+                self.assertLessEqual(lower, position)
+                self.assertGreaterEqual(upper, position)
+
+    def test_round_trip_empty_leaves(self):
+        import tempfile
+        from pathlib import Path
+        from training.export_rmi import export_rmi, load_rmi
+
+        keys = np.array([10, 20, 30, 40, 50])
+
+        original = RMI(num_leaf_models = 20)
+        original.train(keys)
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "empty_leaves.json"
+
+            export_rmi(original, path)
+            restored = load_rmi(path)
+
+            # Verifying that the error bounds were preserved
+            self.assertEqual(original.error_bounds, restored.error_bounds)
+
+            # Verifying that some of the leaves are empty
+            self.assertTrue(any(bounds is None for bounds in restored.error_bounds))
+
+            # Verifying that the restored predictions and search ranges are cprrect
+            for position, key in enumerate(keys):
+                original_leaf = original.route(key, original.num_keys)
+                restored_leaf = restored.route(key, restored.num_keys)
+
+                self.assertEqual(original_leaf, restored_leaf)
+                self.assertEqual(original.predicted_position(key, original_leaf), restored.predicted_position(key, restored_leaf))
+                self.assertEqual(original.get_search_range(key), restored.get_search_range(key))
+
+                lower, upper = restored.get_search_range(key)
+
+                self.assertLessEqual(lower, position)
+                self.assertGreaterEqual(upper, position)
+
+
 
 if __name__ == "__main__":
     unittest.main()
