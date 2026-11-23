@@ -68,39 +68,55 @@ class RMI:
         position = int(np.floor(prediction))
         return max(0, min(position, self.num_keys - 1))
 
+    # Training the first stage and assigning the keys to the leaf models
     def train(self, keys):
-        # Trainingh the first stage and assigning the keys to the leaf models
-        keys = np.asarray(keys, dtype=np.float64)
+        # Preserving the original int values before converting to float64
+        keys = np.asarray(keys)
 
-        if(keys.ndim != 1 or len(keys) == 0):
+        if keys.ndim != 1 or len(keys) == 0:
             raise ValueError("The keys must be a 1d nonempty array")
 
-        if(np.any(keys[1:] < keys[:-1])):
+        # Verifying that the keys are ints
+        if keys.dtype.kind not in ("i", "u"):
+            raise ValueError("The RMI requires int keys")
+
+        #Verifying that the keys are sorted
+        if np.any(keys[1:] < keys[:-1]):
             raise ValueError("The keys must be sorted")
 
+        # Checking that ints are within the supported range
+        max_exact_integer = 2**53
+
+        if (int(keys[0]) < -max_exact_integer or int(keys[-1]) > max_exact_integer):
+            raise ValueError("The keys are not in the supported float64 int range")
+
+        # Converting the keys to float64 after validating the precision
+        keys = keys.astype(np.float64)
+
         self.num_keys = len(keys)
-        self.error_bounds = [None]*self.num_leaf_models
+        self.error_bounds = [None] * self.num_leaf_models
 
         positions = np.arange(len(keys))
 
+        #Training the first stage model
         self.stage1.train(keys, positions)
 
+        #Creating the lists for the leaf models
         leaf_keys = [[] for _ in range(self.num_leaf_models)]
         leaf_positions = [[] for _ in range(self.num_leaf_models)]
 
+        # Assigning the keys to their corresponding leaf models
         for key, position in zip(keys, positions):
             model_index = self.route(key, len(keys))
             leaf_keys[model_index].append(key)
             leaf_positions[model_index].append(position)
 
+        # Training the second stage leaf models
         for i in range(self.num_leaf_models):
             if leaf_keys[i]:
-                self.leaf_models[i].train(
-                    leaf_keys[i],
-                    leaf_positions[i]
-                )
+                self.leaf_models[i].train(leaf_keys[i], leaf_positions[i])
 
-        #Calculating the prediction error bounds
+        # Calculating the prediction error bounds
         for i in range(self.num_leaf_models):
             if not leaf_keys[i]:
                 continue
@@ -112,12 +128,13 @@ class RMI:
                 error = int(actual_position - predicted_position)
                 errors.append(error)
 
-                #Finding the min and max predictions errors
-                min_error = min(errors)
-                max_error = max(errors)
+            # Finding the min and max prediction errors
+            min_error = min(errors)
+            max_error = max(errors)
 
-                #Storing the bounds
-                self.error_bounds[i] = (min_error, max_error)
+            # Storing the bounds for the leaf model
+            self.error_bounds[i] = (min_error, max_error)
+
 
     def get_search_range(self, key):
         # Returning an inclusive search interval for a key

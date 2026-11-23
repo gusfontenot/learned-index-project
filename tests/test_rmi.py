@@ -184,7 +184,21 @@ class TestRMI(unittest.TestCase):
                 self.assertLessEqual(lower, position)
                 self.assertGreaterEqual(upper, position)
 
+    def test_integer_precision_limit(self):
+        #For valid keys
+        valid_keys = np.array([2**53 - 2, 2**53 - 1, 2**53], dtype = np.int64)
+        rmi = RMI(num_leaf_models = 3)
+        rmi.train(valid_keys)
 
+        for position, key in enumerate(valid_keys):
+            lower, upper = rmi.get_search_range(key)
+            self.assertLessEqual(lower, position)
+            self.assertGreaterEqual(upper, position)
+
+        #For invalid keys
+        invalid_keys = np.array([2**53, 2**53 + 1, 2**53 + 2], dtype = np.int64)
+        with self.assertRaises(ValueError):
+            rmi.train(invalid_keys)
 
 if __name__ == "__main__":
     unittest.main()
