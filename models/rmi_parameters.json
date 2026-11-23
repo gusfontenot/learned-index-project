@@ -1,0 +1,41 @@
+{
+    "format_version": 1,
+    "num_keys": 6,
+    "num_leaf_models": 3,
+    "prediction_rules": {
+        "routing": "truncate_toward_zero_then_clamp",
+        "leaf_prediction": "floor_then_clamp",
+        "search_bounds": "inclusive",
+        "empty_leaf": "full_dataset_search"
+    },
+    "stage1": {
+        "slope": 0.05323876024618443,
+        "intercept": -0.11757237877073434
+    },
+    "leaf_models": [
+        {
+            "model_index": 0,
+            "slope": 0.08646616541353383,
+            "intercept": -0.8157894736842104,
+            "is_empty": false,
+            "min_error": 0,
+            "max_error": 1
+        },
+        {
+            "model_index": 1,
+            "slope": 0.045454545454545456,
+            "intercept": 0.5,
+            "is_empty": false,
+            "min_error": 0,
+            "max_error": 0
+        },
+        {
+            "model_index": 2,
+            "slope": 0.0,
+            "intercept": 5.0,
+            "is_empty": false,
+            "min_error": 0,
+            "max_error": 0
+        }
+    ]
+}
