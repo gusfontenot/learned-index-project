@@ -5,15 +5,24 @@
 
 ## Overview
 
+This document specifies the training, serialization, and C++ ingestion conventions for the two-stage Recursive Model Index (RMI).
+
+For complete C++ implementation details, see [Hubert's C++ Integration Guide](hubert_cpp_guide.md).  
+For dataset binary formats and query workloads, see [Dataset Specification](dataset_spec.md).
 
 ## Project Files
 
-- `training/train_rmi.py` - Trains the two stage RMI and calculates the prediction error bounds.
-- `training/export_rmi.py` - Exports the trained parameters to JSON and loads the previously exported models.
-- `models/rmi_parameters.json` - Example exported model using six integer keys.
-- `tests/test_rmi.py` - Tests training, error bounds, and JSON exporting and loading.
-- `tests/test_large_datasets.py` - Tests the larger datasets and different numbers of leaf models.
-- `tests/reference_predictions.json` - Expected predictions and search ranges for verifying the C++ implementation.
+- `training/train_rmi.py` - Trains the two-stage RMI and calculates prediction error bounds.
+- `training/export_rmi.py` - Exports trained model parameters to JSON and loads exported models.
+- `models/rmi_parameters.json` - Reference exported model parameters for a 6-key toy dataset.
+- `tests/test_rmi.py` - Unit tests for training, error bounds, and JSON export/load.
+- `tests/test_large_datasets.py` - Scaling tests on large datasets with varying leaf model counts.
+- `tests/reference_predictions.json` - Ground-truth predictions and search ranges for verifying C++ implementations.
+- `cpp/include/nlohmann/json.hpp` - Single-header C++ JSON parser for loading model parameters.
+- `cpp/include/static_btree.hpp` - C++ read-optimized B-Tree baseline.
+- `cpp/include/binary_search.hpp` - C++ Binary search baselines.
+- `cpp/src/benchmark_baselines.cpp` - C++ baseline benchmark harness.
+- `build_cpp.bat` - Automated build script for compiling C++ benchmarks with MSVC.
 
 ## Training the RMI
 
@@ -152,18 +161,19 @@ To run all Python tests from the project root:
 python -m unittest discover -s tests -v
 ```
 
-The current test suite contains 15 tests covering:
+The current test suite contains 42 tests covering:
 
 - Basic RMI training and routing.
-- Prediction error bounds.
-- Duplicate and unsorted keys.
-- Empty leaf models.
-- JSON export and loading.
-- Round-trip verification.
-- Large datasets and different model configurations.
-- Integer precision limits.
+- Prediction error bounds and leaf bounds calculation.
+- Duplicate and unsorted keys validation.
+- Empty leaf models and fallback search.
+- JSON export and loading round-trips.
+- Dataset binary I/O, validation, and precision safety limits.
+- Synthetic Log-normal, Uniform, and OpenStreetMap coordinate generation.
+- Query workload generation (hits and misses).
+- Python Binary Search and Static B-Tree baselines.
 
-All 15 tests have passed.
+All 42 tests pass cleanly.
 
 These tests verify the Python training and export implementation. Final C++ lookup correctness and performance comparisons still need to be verified during integration.
 
