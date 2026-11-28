@@ -3,6 +3,8 @@ C++ RMI Integration & Analysis
 **COP 5725 - Learned Index Project**  
 *Role: C++ Integration & Analysis (Hubert Pilichowski)*
 
+> **Status: implemented.** The container is in `cpp/include/rmi.hpp`. It follows the structure below, plus input validation, overflow-safe clamping and expansion of the search for missing keys. Tests, the experiment harness and the instructions for reproducing everything are in [experiments.md](experiments.md). Results are in [results.md](results.md).
+
 ---
 
 ## 1. Overview & Objective

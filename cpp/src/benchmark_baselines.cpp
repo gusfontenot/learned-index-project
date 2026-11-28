@@ -18,6 +18,7 @@
 
 #include "binary_search.hpp"
 #include "dataset_loader.hpp"
+#include "rmi.hpp"
 #include "static_btree.hpp"
 #include "timer.hpp"
 
@@ -106,12 +107,14 @@ int main(int argc, char* argv[]) {
     std::string data_path = "data/lognormal_100k.bin";
     std::string query_path = "data/queries_lognormal_100k_hits.bin";
     int runs = 5;
+    std::vector<std::string> rmi_paths;
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         if (arg == "--data" && i + 1 < argc) data_path = argv[++i];
         else if (arg == "--queries" && i + 1 < argc) query_path = argv[++i];
         else if (arg == "--runs" && i + 1 < argc) runs = std::stoi(argv[++i]);
+        else if (arg == "--rmi" && i + 1 < argc) rmi_paths.push_back(argv[++i]);
     }
 
     std::cout << "========================================================\n";
@@ -192,6 +195,24 @@ int main(int argc, char* argv[]) {
         "B-Tree (Page 512)", 512, btree_512.size_mb(), ref_latency, queries, runs,
         [&](int64_t k) { return btree_512.lookup(k); }
     ));
+
+    // Learned Index (RMI), one row per --rmi model file
+    std::vector<RMIContainer> rmis(rmi_paths.size());
+    for (size_t i = 0; i < rmi_paths.size(); ++i) {
+        try {
+            rmis[i].load_json(rmi_paths[i]);
+            rmis[i].check_dataset(n);
+        } catch (const std::exception& e) {
+            std::cerr << "Error loading RMI " << rmi_paths[i] << ": " << e.what() << "\n";
+            return 1;
+        }
+        const RMIContainer& rmi = rmis[i];
+        results.push_back(run_benchmark(
+            "RMI (" + std::to_string(rmi.num_leaf_models()) + " models)", 0, rmi.size_mb(),
+            ref_latency, queries, runs,
+            [&](int64_t k) { return rmi.lookup(data_ptr, k); }
+        ));
+    }
 
     // Verify Checksums Match (correctness check)
     size_t expected_checksum = results[0].checksum;

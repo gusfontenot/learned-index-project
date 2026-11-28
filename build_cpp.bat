@@ -12,12 +12,15 @@ call %VCVARS%
 
 if not exist build mkdir build
 
-echo Compiling C++ baseline benchmark harness...
-cl /nologo /O2 /std:c++17 /EHsc /W3 /I cpp\include cpp\src\benchmark_baselines.cpp /Fe:build\benchmark_baselines.exe
+set CLFLAGS=/nologo /O2 /std:c++17 /EHsc /W3 /fp:precise /I cpp\include
 
-if %ERRORLEVEL% equ 0 (
-    echo Compilation successful: build\benchmark_baselines.exe
-) else (
-    echo Compilation failed with code %ERRORLEVEL%
-    exit /b %ERRORLEVEL%
+for %%T in (benchmark_baselines benchmark_rmi test_rmi) do (
+    echo Compiling %%T...
+    cl %CLFLAGS% cpp\src\%%T.cpp /Fo:build\ /Fe:build\%%T.exe
+    if errorlevel 1 (
+        echo Compilation of %%T failed
+        exit /b 1
+    )
 )
+
+echo Build successful: build\benchmark_baselines.exe, build\benchmark_rmi.exe, build\test_rmi.exe

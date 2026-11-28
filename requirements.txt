@@ -1,1 +1,2 @@
 numpy>=2.0,<3.0
+matplotlib>=3.8  # plots in experiments/analyze_results.py (optional)

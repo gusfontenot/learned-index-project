@@ -7,7 +7,7 @@
 
 This document specifies the training, serialization, and C++ ingestion conventions for the two-stage Recursive Model Index (RMI).
 
-For complete C++ implementation details, see [Hubert's C++ Integration Guide](hubert_cpp_guide.md).  
+For complete C++ implementation details, see [C++ Integration Guide](cpp_guide.md).  
 For dataset binary formats and query workloads, see [Dataset Specification](dataset_spec.md).
 
 ## Project Files
