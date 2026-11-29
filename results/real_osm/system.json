@@ -1,0 +1,9 @@
+{
+  "platform": "macOS-15.5-arm64-arm-64bit-Mach-O",
+  "machine": "arm64",
+  "python": "3.13.17",
+  "numpy": "2.5.4",
+  "cpu": "Apple M4 Pro",
+  "memory_bytes": 25769803776,
+  "compiler": "Apple clang version 16.0.0 (clang-1600.0.26.6)"
+}

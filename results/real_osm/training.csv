@@ -1,0 +1,4 @@
+dataset,n,leaves,train_seconds,mean_leaf_window,max_leaf_window,empty_leaves
+osm_5k,4934,10,0.0023,76.7,180,0
+osm_5k,4934,100,0.0026,8.79,30,14
+osm_5k,4934,1000,0.0064,2.55,28,328
